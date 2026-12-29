@@ -1,0 +1,35 @@
+manifest_version = 1
+
+[package]
+namespace = "eupho"
+id = "location"
+version = "0.1.0"
+# 根 package.toml 自动交付。两个目录递归交付全部文件，包括隐藏文件。
+files = [
+    "launch",
+    "modules/",
+    "vendor/",
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "LICENSE",
+]
+
+[[modules]]
+id = "points"
+name = "位置定位点"
+description = "把手机上传的定位文件拆成一条条带时间和坐标的位置记录，不联网，不判断停留或轨迹。"
+version = "0.1.0"
+protocol = "1.0"
+pipe = true
+command = ["./launch", "modules/points/main.py"]
+startup_timeout_ms = 300000
+
+# 输入、输出和格式由 describe 返回。
+[modules.provides]
+"eupho.processor" = ["2.0"]
+
+[[modules.requires]]
+service = "eupho.task_context"
+version = "4.0"
+optional = false
