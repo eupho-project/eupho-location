@@ -7,7 +7,7 @@
 ## 做什么，不做什么
 
 - **做：** 一份定位文件里的每个定位点产生一条记录，含定位时间、经纬度、误差半径和坐标系。
-- **不做：** 不查地名（方案见 #165，待定），不联网，不判断停留、到达、轨迹或常去地点。这些要看多份文件，按[单一来源原则](https://github.com/eupho-project/eupho-server/blob/dev/docs/design/processors.md)属于上层应用。
+- **不做：** 不查地名（方案见 #165，待定），不联网，不判断停留、到达、轨迹或常去地点。这些要看多份文件，按单一来源原则属于上层应用（见 [Eupho 文档站](https://eupho-project.github.io/docs/eupho/dev/)的「Eupho Core 开发 → 通用处理器」）。
 
 ## 输入
 
@@ -65,7 +65,7 @@ uv sync --locked --group processor --no-install-project
 .venv/bin/python -IB -W error -m unittest discover -s tests -v
 ```
 
-真实联调按 [用 Core 检查源码包](https://github.com/eupho-project/eupho-server/blob/dev/docs/developer/testing.md#检查处理器)进行，需要 Linux、Tenon 和配套的 Core：
+真实联调按 [Eupho 文档站](https://eupho-project.github.io/docs/eupho/dev/)的「模块开发 → 用 Core 检查源码包 → 检查处理器」进行，需要 Linux、Tenon 和配套的 Core：
 
 ```bash
 check processor eupho.location.points --input "$SAMPLE" --type location --format earrecorder.location.v1 --media-type application/json
