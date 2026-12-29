@@ -51,12 +51,13 @@ class ProcessTest(unittest.TestCase):
                     "evidence": "observed",
                     "started_at": "2026-12-23T04:26:40.000000Z",
                     "ended_at": None,
-                    "format": "eupho_location.point.v1",
+                    "format": "eupho_location.point.v2",
                     "data": {
                         "latitude": 39.9042,
                         "longitude": 116.4074,
                         "datum": "WGS84",
                         "accuracy_m": 12.5,
+                        "label": "39.9042, 116.4074",
                     },
                 },
                 {
@@ -64,8 +65,8 @@ class ProcessTest(unittest.TestCase):
                     "evidence": "observed",
                     "started_at": "2026-12-23T04:26:42.500000Z",
                     "ended_at": None,
-                    "format": "eupho_location.point.v1",
-                    "data": {"latitude": -33.5, "longitude": 151, "datum": "WGS84"},
+                    "format": "eupho_location.point.v2",
+                    "data": {"latitude": -33.5, "longitude": 151, "datum": "WGS84", "label": "-33.5, 151"},
                 },
             ],
         )
@@ -183,6 +184,60 @@ class DescriptionTest(unittest.TestCase):
             self.assertLessEqual(set(schema["required"]), set(data))
             self.assertLessEqual(set(data), set(schema["properties"]))
             self.assertIn(data["datum"], schema["properties"]["datum"]["enum"])
+
+
+class FakePlaces:
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    def lookup(self, lat, lon, accuracy_m):
+        self.asked.append((lat, lon, accuracy_m))
+        return self.answers.get((lat, lon))
+
+
+class PlaceNameTest(unittest.TestCase):
+    def test_place_fields_and_label_are_added_when_a_name_is_found(self):
+        places = FakePlaces(
+            {(1, 2): {"place_name": "合成大楼", "place_level": "precise", "place_area": "合成园区", "place_source": "amap"}}
+        )
+        rows = [
+            {"timestampMs": 1, "latitude": 1, "longitude": 2, "accuracyM": 8},
+            {"timestampMs": 2, "latitude": 3, "longitude": 4},
+        ]
+        data = json.dumps(rows).encode()
+        found, missing = impl.process(data, source(len(data)), places)
+        self.assertEqual(
+            found["data"],
+            {
+                "latitude": 1,
+                "longitude": 2,
+                "datum": "WGS84",
+                "accuracy_m": 8,
+                "label": "合成大楼",
+                "place_name": "合成大楼",
+                "place_level": "precise",
+                "place_area": "合成园区",
+                "place_source": "amap",
+            },
+        )
+        self.assertEqual(missing["data"], {"latitude": 3, "longitude": 4, "datum": "WGS84", "label": "3, 4"})
+        self.assertEqual(places.asked, [(1, 2, 8), (3, 4, None)])
+
+    def test_nothing_is_looked_up_for_a_file_that_is_rejected(self):
+        places = FakePlaces({})
+        rows = [{"timestampMs": 1, "latitude": 1, "longitude": 2}, {"timestampMs": 2, "latitude": 91, "longitude": 0}]
+        data = json.dumps(rows).encode()
+        with self.assertRaises(impl.Rejected):
+            impl.process(data, source(len(data)), places)
+        self.assertEqual(places.asked, [])
+
+    def test_every_place_field_is_declared_in_the_format(self):
+        (fmt,) = impl.DESCRIPTION["formats"]
+        properties = fmt["definition"]["properties"]
+        for name in ("label", "place_name", "place_level", "place_area", "place_source"):
+            self.assertIn(name, properties)
+        self.assertEqual(fmt["template"], "{label}")
+        self.assertIn("label", fmt["definition"]["required"])
 
 
 if __name__ == "__main__":

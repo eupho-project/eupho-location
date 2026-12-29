@@ -11,6 +11,7 @@ from tenon_sdk import RpcError, ServiceError, Session
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+from places import from_config
 from processor import DESCRIPTION, Rejected, check_input, process
 
 PACKAGE_ROOT = ROOT.parents[1]
@@ -35,13 +36,15 @@ class Module:
         self.peer = peer
         self.job = None
         self.binding = None
+        self.places = None  # 配置了地图服务时，是「为一份文件新建查询器」的函数。
 
     def current(self):
         return self.peer.select(CONTEXT, CORE, "4.0")
 
     async def initialize(self, config):
-        if config or not self.current():
-            raise ValueError("unexpected config or missing Core binding")
+        if not self.current():
+            raise ValueError("missing Core binding")
+        self.places = from_config(config)
 
     async def watch(self):
         # 已交付的 Pipe 不会随绑定自动关闭；换绑时也要打断阻塞中的读取。
@@ -120,7 +123,10 @@ class Module:
                     await call("fail", reason="interrupted")
                     return
                 try:
-                    records = process(data, source)
+                    # 查地名会联网，放到线程里，不阻塞控制帧。
+                    records = await asyncio.to_thread(
+                        process, data, source, self.places() if self.places else None
+                    )
                 except Rejected:
                     raise
                 except Exception:  # noqa: BLE001

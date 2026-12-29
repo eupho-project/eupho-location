@@ -3,7 +3,7 @@ manifest_version = 1
 [package]
 namespace = "eupho"
 id = "location"
-version = "0.1.0"
+version = "0.2.0"
 # 根 package.toml 自动交付。两个目录递归交付全部文件，包括隐藏文件。
 files = [
     "launch",
@@ -18,8 +18,8 @@ files = [
 [[modules]]
 id = "points"
 name = "位置定位点"
-description = "把手机上传的定位文件拆成一条条带时间和坐标的位置记录，不联网，不判断停留或轨迹。"
-version = "0.1.0"
+description = "把手机上传的定位文件拆成带时间和坐标的位置记录。管理员配置了高德密钥时，会把坐标发给高德查询地名；不判断停留或轨迹。"
+version = "0.2.0"
 protocol = "1.0"
 pipe = true
 command = ["./launch", "modules/points/main.py"]

@@ -84,6 +84,40 @@ class ModuleTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(impl.MODULE["provides"], {"eupho.processor": ["2.0"]})
         self.assertTrue(impl.MODULE["pipe"])
 
+    async def test_no_config_means_no_place_lookup_and_bad_config_refuses_to_start(self):
+        await self.module.initialize({})
+        self.assertIsNone(self.module.places)
+        for bad in ({"amap": {}}, {"amap": {"key": ""}}, {"amap": {"key": "short"}}, {"other": 1},
+                    {"amap": {"key": "k" * 32, "extra": 1}}, {"amap": {"key": 5}}):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError) as error:
+                    await self.module.initialize(bad)
+                self.assertNotIn("k" * 32, str(error.exception))
+        self.peer.select.return_value = None
+        with self.assertRaises(ValueError):
+            await self.module.initialize({})
+
+    async def test_configured_lookup_names_points_and_a_fresh_one_is_made_per_file(self):
+        made = []
+
+        class Places:
+            def __init__(self):
+                made.append(self)
+
+            def lookup(self, lat, lon, accuracy_m):
+                return {"place_name": "合成大楼", "place_level": "area", "place_source": "amap"}
+
+        self.module.places = Places
+        for _ in range(2):
+            self.peer.reset_mock()
+            self.endpoint(FILE, b"")
+            self.peer.call.side_effect = [{"size": len(FILE)}, ACK, ACK, ACK]
+            await self.run_task(len(FILE))
+            records = [args["record"]["data"] for method, args in self.calls() if method == "emit"]
+            self.assertEqual([r["label"] for r in records], ["合成大楼", "合成大楼"])
+            self.assertEqual(self.calls()[-1][0], "complete")
+        self.assertEqual(len(made), 2)
+
     async def test_describe_returns_the_declared_description(self):
         request = start(0) | {"method": "describe", "arguments": {}}
         self.assertEqual(await self.module.invoke(1, request), impl.DESCRIPTION)
@@ -96,7 +130,7 @@ class ModuleTest(unittest.IsolatedAsyncioTestCase):
         self.peer.cancel_pipe.assert_not_awaited()
         pipe.close.assert_called_once()
         point = {"type": "location", "evidence": "observed", "ended_at": None}
-        point |= {"format": "eupho_location.point.v1"}
+        point |= {"format": "eupho_location.point.v2"}
         self.assertEqual(
             self.calls(),
             [
@@ -113,6 +147,7 @@ class ModuleTest(unittest.IsolatedAsyncioTestCase):
                                 "longitude": 116.4074,
                                 "datum": "WGS84",
                                 "accuracy_m": 12.5,
+                                "label": "39.9042, 116.4074",
                             },
                         }
                     },
@@ -128,6 +163,7 @@ class ModuleTest(unittest.IsolatedAsyncioTestCase):
                                 "latitude": -33.5,
                                 "longitude": 151,
                                 "datum": "WGS84",
+                                "label": "-33.5, 151",
                             },
                         }
                     },
